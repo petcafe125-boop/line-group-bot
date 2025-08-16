@@ -1,0 +1,130 @@
+{
+  "name": "line-group-bot",
+  "version": "1.0.0",
+  "description": "LINE bot that lists, welcomes, and says goodbye to group members",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@line/bot-sdk": "^7.5.0",
+    "express": "^4.19.2"
+  }
+} const line = require('@line/bot-sdk');
+const express = require('express');
+
+const config = {
+  channelAccessToken: "YOUR_CHANNEL_ACCESS_TOKEN",
+  channelSecret: "YOUR_CHANNEL_SECRET"
+};
+
+const client = new line.Client(config);
+const app = express();
+
+// Store member names per group (in-memory)
+let groupMembers = {};
+
+app.post('/webhook', line.middleware(config), (req, res) => {
+  Promise.all(req.body.events.map(handleEvent))
+    .then(result => res.json(result))
+    .catch(err => {
+      console.error(err);
+      res.status(500).end();
+    });
+});
+
+async function handleEvent(event) {
+  const groupId = event.source.groupId;
+
+  // 1️⃣ Bot joins group
+  if (event.type === 'join' && event.source.type === 'group') {
+    try {
+      const memberIds = await client.getGroupMemberIds(groupId);
+      groupMembers[groupId] = {};
+
+      let memberNames = [];
+      for (const userId of memberIds.memberIds) {
+        const profile = await client.getGroupMemberProfile(groupId, userId);
+        groupMembers[groupId][userId] = profile.displayName;
+        memberNames.push(profile.displayName);
+      }
+
+      return client.replyMessage(event.replyToken, {
+        type: 'text',
+        text: "👋 Thanks for inviting me!\nHere are the group members:\n\n" +
+              memberNames.join("\n")
+      });
+
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  // 2️⃣ New member joins
+  if (event.type === 'memberJoined' && event.source.type === 'group') {
+    try {
+      const newMembers = event.joined.members;
+      let welcomes = [];
+
+      for (const member of newMembers) {
+        if (member.userId) {
+          const profile = await client.getGroupMemberProfile(groupId, member.userId);
+          groupMembers[groupId][member.userId] = profile.displayName;
+          welcomes.push(🎉 Welcome, ${profile.displayName}!);
+        }
+      }
+
+      return client.replyMessage(event.replyToken, {
+        type: 'text',
+        text: welcomes.join("\n")
+      });
+
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  // 3️⃣ Member leaves
+  if (event.type === 'memberLeft' && event.source.type === 'group') {
+    try {
+      const leftMembers = event.left.members;
+      let farewells = [];
+
+      for (const member of leftMembers) {
+        if (member.userId && groupMembers[groupId] && groupMembers[groupId][member.userId]) {
+          const name = groupMembers[groupId][member.userId];
+          farewells.push(👋 Goodbye, ${name});
+          delete groupMembers[groupId][member.userId];
+        } else {
+          farewells.push("👋 Goodbye, someone!");
+        }
+      }
+
+      return client.pushMessage(groupId, {
+        type: 'text',
+        text: farewells.join("\n")
+      });
+
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  return Promise.resolve(null);
+}
+
+app.listen(3000, () => {
+  console.log("LINE bot running on port 3000");
+});
+# LINE Group Bot 🤖
+
+This bot can:
+- 📋 List all members when added to a group
+- 🎉 Welcome new members
+- 👋 Say goodbye when members leave
+
+## 🚀 Setup
+
+### 1. Install
+```bash
+npm install
