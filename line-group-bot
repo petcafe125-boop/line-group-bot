@@ -14,8 +14,8 @@
 const express = require('express');
 
 const config = {
-  channelAccessToken: "YOUR_CHANNEL_ACCESS_TOKEN",
-  channelSecret: "YOUR_CHANNEL_SECRET"
+  channelAccessToken: "2007949368",
+  channelSecret: "9e45cbe412ccc7dc94f49cdc3363ae95"
 };
 
 const client = new line.Client(config);
